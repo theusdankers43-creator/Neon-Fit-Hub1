@@ -1,10 +1,10 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Alert,
-  Linking,
+  Dimensions,
   Platform,
   StyleSheet,
   Text,
@@ -12,10 +12,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { WebView } from "react-native-webview";
 
+import LoadProgressBar from "@/components/LoadProgressBar";
 import { C } from "@/constants/colors";
 import { Exercise, useWorkout } from "@/context/WorkoutContext";
-import LoadProgressBar from "@/components/LoadProgressBar";
 
 interface Props {
   exercise: Exercise;
@@ -29,13 +30,19 @@ function extractYouTubeId(url: string): string | null {
   return m ? m[1] : null;
 }
 
+const SCREEN_W = Dimensions.get("window").width;
+const PLAYER_W = SCREEN_W - 40 - 32;
+const PLAYER_H = Math.round(PLAYER_W * (9 / 16));
+
 export default function ExerciseCard({ exercise, accentColor = C.neon }: Props) {
   const { updateExercise, removeExercise } = useWorkout();
   const [expanded, setExpanded] = useState(false);
   const [editLoad, setEditLoad] = useState(false);
   const [tmpLoad, setTmpLoad] = useState(exercise.currentLoad.toString());
+  const [videoUrl, setVideoUrl] = useState(exercise.videoUrl || "");
+  const videoInputRef = useRef<TextInput>(null);
 
-  const videoId = extractYouTubeId(exercise.videoUrl || "");
+  const videoId = extractYouTubeId(videoUrl);
 
   const handleDelete = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -58,15 +65,29 @@ export default function ExerciseCard({ exercise, accentColor = C.neon }: Props) 
     setEditLoad(false);
   };
 
-  const handleVideoPress = async () => {
-    if (!exercise.videoUrl) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    try {
-      await Linking.openURL(exercise.videoUrl);
-    } catch {
-      Alert.alert("Erro", "Não foi possível abrir o link do vídeo.");
+  const handleVideoUrlBlur = async () => {
+    if (videoUrl !== exercise.videoUrl) {
+      await updateExercise(exercise.id, { videoUrl });
     }
   };
+
+  const embedHtml = videoId
+    ? `<!DOCTYPE html><html><head>
+        <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+        <style>
+          *{margin:0;padding:0;box-sizing:border-box;background:#000;}
+          body{background:#000;overflow:hidden;}
+          .wrap{position:relative;width:100%;padding-top:56.25%;}
+          iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0;}
+        </style>
+      </head><body>
+        <div class="wrap">
+          <iframe src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=0&rel=0&modestbranding=1&playsinline=1&controls=1&showinfo=0"
+            allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture"
+            allowfullscreen></iframe>
+        </div>
+      </body></html>`
+    : null;
 
   return (
     <View style={[styles.card, { borderColor: `${accentColor}20` }]}>
@@ -175,26 +196,77 @@ export default function ExerciseCard({ exercise, accentColor = C.neon }: Props) 
               </View>
             ) : null}
 
-            {exercise.videoUrl ? (
-              <TouchableOpacity
-                style={[styles.videoBtn, { borderColor: `${accentColor}30`, backgroundColor: `${accentColor}08` }]}
-                onPress={handleVideoPress}
-                activeOpacity={0.85}
+            <View style={styles.divider} />
+
+            <View style={[styles.videoSection, { borderColor: `${accentColor}20` }]}>
+              <LinearGradient
+                colors={[`${accentColor}10`, `${accentColor}04`]}
+                style={styles.videoSectionInner}
               >
-                <View style={[styles.videoIconWrap, { backgroundColor: accentColor }]}>
-                  <Feather name="play" size={13} color={C.bg} />
+                <View style={styles.videoLabelRow}>
+                  <View style={[styles.videoIconBadge, { backgroundColor: `${accentColor}20` }]}>
+                    <Feather name="youtube" size={15} color={accentColor} />
+                  </View>
+                  <Text style={[styles.videoLabel, { color: accentColor }]}>
+                    Colar Link do YouTube
+                  </Text>
                 </View>
-                <View style={styles.videoInfo}>
-                  <Text style={[styles.videoBtnLabel, { color: accentColor }]}>Ver Tutorial</Text>
-                  {videoId && (
-                    <Text style={styles.videoId} numberOfLines={1}>
-                      youtube.com · {videoId}
-                    </Text>
+
+                <View style={[styles.videoInputWrap, { borderColor: `${accentColor}35`, backgroundColor: C.surface }]}>
+                  <Feather name="link" size={14} color={C.textMuted} style={styles.videoInputIcon} />
+                  <TextInput
+                    ref={videoInputRef}
+                    style={styles.videoInput}
+                    value={videoUrl}
+                    onChangeText={setVideoUrl}
+                    onBlur={handleVideoUrlBlur}
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    placeholderTextColor={C.textMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    returnKeyType="done"
+                    onSubmitEditing={handleVideoUrlBlur}
+                  />
+                  {videoUrl.length > 0 && (
+                    <TouchableOpacity
+                      onPress={() => { setVideoUrl(""); updateExercise(exercise.id, { videoUrl: "" }); }}
+                      style={styles.videoClearBtn}
+                    >
+                      <Feather name="x-circle" size={14} color={C.textMuted} />
+                    </TouchableOpacity>
                   )}
                 </View>
-                <Feather name="external-link" size={14} color={C.textMuted} />
-              </TouchableOpacity>
-            ) : null}
+
+                {embedHtml && Platform.OS !== "web" ? (
+                  <View style={[styles.playerWrap, { height: PLAYER_H }]}>
+                    <WebView
+                      source={{ html: embedHtml }}
+                      style={styles.player}
+                      allowsFullscreenVideo
+                      mediaPlaybackRequiresUserAction={false}
+                      javaScriptEnabled
+                      scrollEnabled={false}
+                      bounces={false}
+                      showsHorizontalScrollIndicator={false}
+                      showsVerticalScrollIndicator={false}
+                      originWhitelist={["*"]}
+                    />
+                  </View>
+                ) : embedHtml && Platform.OS === "web" ? (
+                  <View style={[styles.playerWrap, { height: PLAYER_H }]}>
+                    <Text style={styles.webPlayerHint}>
+                      Player disponível no app móvel. Vídeo ID: {videoId}
+                    </Text>
+                  </View>
+                ) : videoUrl.length > 0 && !videoId ? (
+                  <View style={styles.invalidUrl}>
+                    <Feather name="alert-circle" size={13} color={C.orange} />
+                    <Text style={styles.invalidUrlText}>Link inválido — cole um URL do YouTube</Text>
+                  </View>
+                ) : null}
+              </LinearGradient>
+            </View>
           </View>
         )}
       </LinearGradient>
@@ -209,9 +281,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     marginBottom: 12,
   },
-  gradient: {
-    padding: 16,
-  },
+  gradient: { padding: 16 },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -227,11 +297,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   headerInfo: { flex: 1 },
-  exerciseName: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: C.text,
-  },
+  exerciseName: { fontSize: 16, fontWeight: "700", color: C.text },
   muscleGroup: {
     fontSize: 12,
     color: C.textSub,
@@ -239,18 +305,11 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: 8 },
   iconBtn: { padding: 6 },
   chevron: {},
   chevronUp: { transform: [{ rotate: "180deg" }] },
-  quickStats: {
-    flexDirection: "row",
-    gap: 8,
-  },
+  quickStats: { flexDirection: "row", gap: 8 },
   statChip: {
     flex: 1,
     backgroundColor: C.surface,
@@ -258,10 +317,7 @@ const styles = StyleSheet.create({
     padding: 10,
     alignItems: "center",
   },
-  statNum: {
-    fontSize: 16,
-    fontWeight: "800",
-  },
+  statNum: { fontSize: 16, fontWeight: "800" },
   statLbl: {
     fontSize: 10,
     color: C.textMuted,
@@ -277,11 +333,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   editLabel: { fontSize: 13, color: C.textSub, fontWeight: "600" },
-  loadInputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
+  loadInputRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   loadInput: {
     backgroundColor: C.surface,
     borderRadius: 8,
@@ -328,28 +380,75 @@ const styles = StyleSheet.create({
     padding: 12,
     alignItems: "flex-start",
   },
-  notesText: {
-    flex: 1,
-    fontSize: 13,
-    color: C.textSub,
-    lineHeight: 19,
+  notesText: { flex: 1, fontSize: 13, color: C.textSub, lineHeight: 19 },
+
+  videoSection: {
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: "hidden",
   },
-  videoBtn: {
+  videoSectionInner: {
+    padding: 14,
+    gap: 12,
+  },
+  videoLabelRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
+    gap: 8,
   },
-  videoIconWrap: {
+  videoIconBadge: {
     width: 30,
     height: 30,
-    borderRadius: 8,
+    borderRadius: 9,
     justifyContent: "center",
     alignItems: "center",
   },
-  videoInfo: { flex: 1 },
-  videoBtnLabel: { fontSize: 14, fontWeight: "700" },
-  videoId: { fontSize: 11, color: C.textMuted, marginTop: 1 },
+  videoLabel: {
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+  videoInputWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  videoInputIcon: { flexShrink: 0 },
+  videoInput: {
+    flex: 1,
+    fontSize: 13,
+    color: C.text,
+    fontWeight: "500",
+  },
+  videoClearBtn: { padding: 2 },
+  playerWrap: {
+    borderRadius: 12,
+    overflow: "hidden",
+    backgroundColor: "#000",
+  },
+  player: {
+    flex: 1,
+    backgroundColor: "#000",
+  },
+  webPlayerHint: {
+    color: C.textMuted,
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: 20,
+  },
+  invalidUrl: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 4,
+  },
+  invalidUrlText: {
+    fontSize: 12,
+    color: C.orange,
+    fontWeight: "500",
+  },
 });

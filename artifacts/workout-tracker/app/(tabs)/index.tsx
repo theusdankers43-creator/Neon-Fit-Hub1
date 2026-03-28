@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import React from "react";
 import {
   ActivityIndicator,
+  Image,
   Platform,
   ScrollView,
   StyleSheet,
@@ -128,7 +129,7 @@ export default function DashboardScreen() {
 
       <View style={styles.heroSection}>
         <View style={styles.heroTextBlock}>
-          <Text style={styles.heroEyebrow}>SMART FIT PRO</Text>
+          <Text style={styles.heroEyebrow}>MATHEUS ELITE TRAINING</Text>
           <Text style={styles.heroTitle}>Seu Progresso,{"\n"}Sua Evolução</Text>
           <Text style={styles.heroSub}>Supere seus limites a cada treino</Text>
         </View>
@@ -143,17 +144,51 @@ export default function DashboardScreen() {
             <Text style={styles.sectionTitle}>Progresso Geral</Text>
             <Text style={[styles.progressPct, { color: C.neon }]}>{avgProgress}%</Text>
           </View>
-          <View style={styles.progressTrack}>
-            <View
-              style={[
-                styles.progressFill,
-                { width: `${avgProgress}%`, backgroundColor: C.neon },
-              ]}
-            />
+          <View style={styles.progressMainRow}>
+            <View style={styles.progressLeft}>
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    { width: `${avgProgress}%`, backgroundColor: C.neon },
+                  ]}
+                />
+              </View>
+              <Text style={styles.progressSub}>
+                Média de carga atual vs meta
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.lastPhotoCard}
+              onPress={() => router.navigate("/(tabs)/evolution")}
+              activeOpacity={0.85}
+            >
+              {photos.length > 0 ? (
+                <>
+                  <Image
+                    source={{ uri: photos[photos.length - 1].uri }}
+                    style={styles.lastPhotoImg}
+                  />
+                  <LinearGradient
+                    colors={["transparent", "rgba(0,0,0,0.65)"]}
+                    style={styles.lastPhotoOverlay}
+                  >
+                    <Text style={styles.lastPhotoLabel}>Última{"\n"}Evolução</Text>
+                  </LinearGradient>
+                </>
+              ) : (
+                <View style={styles.lastPhotoEmpty}>
+                  <View style={styles.cameraIconWrap}>
+                    <Feather name="camera" size={22} color={C.textMuted} />
+                    <View style={styles.cameraPlusDot}>
+                      <Feather name="plus" size={9} color={C.bg} />
+                    </View>
+                  </View>
+                  <Text style={styles.lastPhotoEmptyText}>Última{"\n"}Evolução</Text>
+                </View>
+              )}
+            </TouchableOpacity>
           </View>
-          <Text style={styles.progressSub}>
-            Média de carga atual vs meta em todos os exercícios
-          </Text>
         </GlassCard>
       </View>
 
@@ -275,7 +310,78 @@ const styles = StyleSheet.create({
     borderRadius: 100,
   },
   progressPct: { fontSize: 22, fontWeight: "800" },
+  progressMainRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: 12,
+  },
+  progressLeft: {
+    flex: 65,
+    justifyContent: "center",
+    gap: 8,
+  },
   progressSub: { fontSize: 12, color: C.textMuted },
+  lastPhotoCard: {
+    flex: 35,
+    borderRadius: 12,
+    overflow: "hidden",
+    backgroundColor: C.surface,
+    minHeight: 80,
+    position: "relative",
+  },
+  lastPhotoImg: {
+    width: "100%",
+    height: "100%",
+    position: "absolute",
+    top: 0,
+    left: 0,
+  },
+  lastPhotoOverlay: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    padding: 8,
+    justifyContent: "flex-end",
+  },
+  lastPhotoLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#fff",
+    letterSpacing: 0.3,
+  },
+  lastPhotoEmpty: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+    padding: 8,
+  },
+  cameraIconWrap: {
+    position: "relative",
+    width: 36,
+    height: 36,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  cameraPlusDot: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: C.neon,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  lastPhotoEmptyText: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: C.textMuted,
+    textAlign: "center",
+    letterSpacing: 0.2,
+  },
   statsRow: {
     flexDirection: "row",
     gap: 8,
