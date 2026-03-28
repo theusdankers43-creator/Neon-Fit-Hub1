@@ -5,6 +5,7 @@ import React, { useRef, useState } from "react";
 import {
   Alert,
   Dimensions,
+  Linking,
   Platform,
   StyleSheet,
   Text,
@@ -23,11 +24,62 @@ interface Props {
   accentColor?: string;
 }
 
-function extractYouTubeId(url: string): string | null {
-  const m = url.match(
-    /(?:youtube\.com\/(?:[^/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?/\s]{11})/i
-  );
-  return m ? m[1] : null;
+type VideoProvider = "youtube" | "tiktok" | "instagram" | "generic" | null;
+
+interface VideoInfo {
+  provider: VideoProvider;
+  youtubeId: string | null;
+  color: string;
+  label: string;
+  icon: keyof typeof Feather.glyphMap;
+}
+
+function detectVideo(url: string): VideoInfo {
+  if (!url.trim()) return { provider: null, youtubeId: null, color: C.textMuted, label: "Vídeo", icon: "film" };
+
+  const lower = url.toLowerCase();
+
+  if (lower.includes("youtube.com") || lower.includes("youtu.be")) {
+    const m = url.match(
+      /(?:youtube\.com\/(?:[^/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?/\s]{11})/i
+    );
+    return {
+      provider: "youtube",
+      youtubeId: m ? m[1] : null,
+      color: "#FF0033",
+      label: "YouTube",
+      icon: "play-circle",
+    };
+  }
+
+  if (lower.includes("tiktok.com")) {
+    return {
+      provider: "tiktok",
+      youtubeId: null,
+      color: "#69C9D0",
+      label: "TikTok",
+      icon: "music",
+    };
+  }
+
+  if (lower.includes("instagram.com")) {
+    return {
+      provider: "instagram",
+      youtubeId: null,
+      color: "#E1306C",
+      label: "Instagram",
+      icon: "camera",
+    };
+  }
+
+  const isUrl = lower.startsWith("http://") || lower.startsWith("https://");
+  return {
+    provider: isUrl ? "generic" : null,
+    youtubeId: null,
+    color: isUrl ? C.neon : C.textMuted,
+    label: "Link",
+    icon: "film",
+  };
 }
 
 const SCREEN_W = Dimensions.get("window").width;
@@ -42,17 +94,14 @@ export default function ExerciseCard({ exercise, accentColor = C.neon }: Props) 
   const [videoUrl, setVideoUrl] = useState(exercise.videoUrl || "");
   const videoInputRef = useRef<TextInput>(null);
 
-  const videoId = extractYouTubeId(videoUrl);
+  const info = detectVideo(videoUrl);
+  const hasValidLink = info.provider !== null;
 
   const handleDelete = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     Alert.alert("Remover Exercício", `Remover "${exercise.name}"?`, [
       { text: "Cancelar", style: "cancel" },
-      {
-        text: "Remover",
-        style: "destructive",
-        onPress: () => removeExercise(exercise.id),
-      },
+      { text: "Remover", style: "destructive", onPress: () => removeExercise(exercise.id) },
     ]);
   };
 
@@ -71,23 +120,37 @@ export default function ExerciseCard({ exercise, accentColor = C.neon }: Props) 
     }
   };
 
-  const embedHtml = videoId
-    ? `<!DOCTYPE html><html><head>
-        <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-        <style>
-          *{margin:0;padding:0;box-sizing:border-box;background:#000;}
-          body{background:#000;overflow:hidden;}
-          .wrap{position:relative;width:100%;padding-top:56.25%;}
-          iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0;}
-        </style>
-      </head><body>
-        <div class="wrap">
-          <iframe src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=0&rel=0&modestbranding=1&playsinline=1&controls=1&showinfo=0"
-            allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture"
-            allowfullscreen></iframe>
-        </div>
-      </body></html>`
-    : null;
+  const handleOpenExternal = async () => {
+    if (!videoUrl) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      await Linking.openURL(videoUrl);
+    } catch {
+      Alert.alert("Erro", "Não foi possível abrir o link. Verifique se está correto.");
+    }
+  };
+
+  const embedHtml =
+    info.provider === "youtube" && info.youtubeId
+      ? `<!DOCTYPE html><html><head>
+          <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+          <style>
+            *{margin:0;padding:0;box-sizing:border-box;}
+            html,body{background:#000;overflow:hidden;width:100%;height:100%;}
+            .wrap{position:relative;width:100%;padding-top:56.25%;}
+            iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0;}
+          </style>
+        </head><body>
+          <div class="wrap">
+            <iframe
+              src="https://www.youtube-nocookie.com/embed/${info.youtubeId}?autoplay=0&rel=0&modestbranding=1&playsinline=1&controls=1&showinfo=0"
+              allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture"
+              allowfullscreen></iframe>
+          </div>
+        </body></html>`
+      : null;
+
+  const iconColor = hasValidLink ? info.color : C.textMuted;
 
   return (
     <View style={[styles.card, { borderColor: `${accentColor}20` }]}>
@@ -111,6 +174,12 @@ export default function ExerciseCard({ exercise, accentColor = C.neon }: Props) 
               <Text style={styles.muscleGroup}>{exercise.muscleGroup}</Text>
             </View>
             <View style={styles.headerRight}>
+              {hasValidLink && (
+                <View style={[styles.mediaIndicator, { backgroundColor: `${info.color}18`, borderColor: `${info.color}40` }]}>
+                  <Feather name={info.icon} size={11} color={info.color} />
+                  <Text style={[styles.mediaIndicatorText, { color: info.color }]}>{info.label}</Text>
+                </View>
+              )}
               <TouchableOpacity onPress={handleDelete} style={styles.iconBtn}>
                 <Feather name="trash-2" size={15} color={C.textMuted} />
               </TouchableOpacity>
@@ -198,29 +267,35 @@ export default function ExerciseCard({ exercise, accentColor = C.neon }: Props) 
 
             <View style={styles.divider} />
 
-            <View style={[styles.videoSection, { borderColor: `${accentColor}20` }]}>
+            {/* Universal Video Section */}
+            <View style={[styles.videoSection, { borderColor: hasValidLink ? `${info.color}30` : `${accentColor}18` }]}>
               <LinearGradient
-                colors={[`${accentColor}10`, `${accentColor}04`]}
+                colors={hasValidLink ? [`${info.color}12`, `${info.color}04`] : [`${accentColor}08`, `${accentColor}02`]}
                 style={styles.videoSectionInner}
               >
                 <View style={styles.videoLabelRow}>
-                  <View style={[styles.videoIconBadge, { backgroundColor: `${accentColor}20` }]}>
-                    <Feather name="youtube" size={15} color={accentColor} />
+                  <View style={[styles.videoIconBadge, { backgroundColor: `${iconColor}22` }]}>
+                    <Feather name={hasValidLink ? info.icon : "film"} size={16} color={iconColor} />
                   </View>
-                  <Text style={[styles.videoLabel, { color: accentColor }]}>
-                    Colar Link do YouTube
-                  </Text>
+                  <View style={styles.videoLabelBlock}>
+                    <Text style={[styles.videoLabel, { color: iconColor }]}>
+                      {hasValidLink ? `Vídeo · ${info.label}` : "Link de Referência"}
+                    </Text>
+                    <Text style={styles.videoSubLabel}>
+                      YouTube · TikTok · Instagram Reels
+                    </Text>
+                  </View>
                 </View>
 
-                <View style={[styles.videoInputWrap, { borderColor: `${accentColor}35`, backgroundColor: C.surface }]}>
-                  <Feather name="link" size={14} color={C.textMuted} style={styles.videoInputIcon} />
+                <View style={[styles.videoInputWrap, { borderColor: hasValidLink ? `${info.color}40` : `${accentColor}30`, backgroundColor: C.surface }]}>
+                  <Feather name="link-2" size={13} color={hasValidLink ? info.color : C.textMuted} style={styles.videoInputIcon} />
                   <TextInput
                     ref={videoInputRef}
                     style={styles.videoInput}
                     value={videoUrl}
                     onChangeText={setVideoUrl}
                     onBlur={handleVideoUrlBlur}
-                    placeholder="https://www.youtube.com/watch?v=..."
+                    placeholder="Cole o link: YouTube, TikTok, Reels..."
                     placeholderTextColor={C.textMuted}
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -238,6 +313,7 @@ export default function ExerciseCard({ exercise, accentColor = C.neon }: Props) 
                   )}
                 </View>
 
+                {/* YouTube: embedded player */}
                 {embedHtml && Platform.OS !== "web" ? (
                   <View style={[styles.playerWrap, { height: PLAYER_H }]}>
                     <WebView
@@ -253,18 +329,43 @@ export default function ExerciseCard({ exercise, accentColor = C.neon }: Props) 
                       originWhitelist={["*"]}
                     />
                   </View>
-                ) : embedHtml && Platform.OS === "web" ? (
-                  <View style={[styles.playerWrap, { height: PLAYER_H }]}>
-                    <Text style={styles.webPlayerHint}>
-                      Player disponível no app móvel. Vídeo ID: {videoId}
+                ) : null}
+
+                {/* YouTube web fallback */}
+                {embedHtml && Platform.OS === "web" ? (
+                  <TouchableOpacity
+                    style={[styles.openExternalBtn, { borderColor: `${info.color}40`, backgroundColor: `${info.color}12` }]}
+                    onPress={handleOpenExternal}
+                    activeOpacity={0.85}
+                  >
+                    <Feather name={info.icon} size={16} color={info.color} />
+                    <Text style={[styles.openExternalText, { color: info.color }]}>Abrir no YouTube</Text>
+                    <Feather name="external-link" size={13} color={info.color} />
+                  </TouchableOpacity>
+                ) : null}
+
+                {/* TikTok / Instagram / Generic: open externally */}
+                {(info.provider === "tiktok" || info.provider === "instagram" || info.provider === "generic") && (
+                  <TouchableOpacity
+                    style={[styles.openExternalBtn, { borderColor: `${info.color}40`, backgroundColor: `${info.color}12` }]}
+                    onPress={handleOpenExternal}
+                    activeOpacity={0.85}
+                  >
+                    <Feather name={info.icon} size={16} color={info.color} />
+                    <Text style={[styles.openExternalText, { color: info.color }]}>
+                      Ver Execução no {info.label}
                     </Text>
-                  </View>
-                ) : videoUrl.length > 0 && !videoId ? (
+                    <Feather name="external-link" size={13} color={info.color} />
+                  </TouchableOpacity>
+                )}
+
+                {/* Invalid URL warning */}
+                {videoUrl.length > 5 && !hasValidLink && (
                   <View style={styles.invalidUrl}>
                     <Feather name="alert-circle" size={13} color={C.orange} />
-                    <Text style={styles.invalidUrlText}>Link inválido — cole um URL do YouTube</Text>
+                    <Text style={styles.invalidUrlText}>Cole um link válido (http://...)</Text>
                   </View>
-                ) : null}
+                )}
               </LinearGradient>
             </View>
           </View>
@@ -285,7 +386,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
     marginBottom: 14,
   },
   iconBadge: {
@@ -305,7 +406,21 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: 8 },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: 6 },
+  mediaIndicator: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  mediaIndicatorText: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
   iconBtn: { padding: 6 },
   chevron: {},
   chevronUp: { transform: [{ rotate: "180deg" }] },
@@ -394,19 +509,26 @@ const styles = StyleSheet.create({
   videoLabelRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
   videoIconBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     justifyContent: "center",
     alignItems: "center",
   },
+  videoLabelBlock: { flex: 1 },
   videoLabel: {
     fontSize: 13,
     fontWeight: "800",
     letterSpacing: 0.3,
+  },
+  videoSubLabel: {
+    fontSize: 10,
+    color: C.textMuted,
+    marginTop: 2,
+    letterSpacing: 0.2,
   },
   videoInputWrap: {
     flexDirection: "row",
@@ -434,17 +556,27 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#000",
   },
-  webPlayerHint: {
-    color: C.textMuted,
-    fontSize: 12,
+  openExternalBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+  },
+  openExternalText: {
+    fontSize: 14,
+    fontWeight: "700",
+    flex: 1,
     textAlign: "center",
-    marginTop: 20,
   },
   invalidUrl: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
   },
   invalidUrlText: {
     fontSize: 12,
