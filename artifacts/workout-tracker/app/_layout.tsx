@@ -17,13 +17,12 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { WorkoutProvider } from "@/context/WorkoutContext";
 
 SplashScreen.preventAutoHideAsync();
-
 const queryClient = new QueryClient();
 
-function RootLayoutNav() {
+function RootNav() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="(tabs)" />
     </Stack>
   );
 }
@@ -37,9 +36,7 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
-    }
+    if (fontsLoaded || fontError) SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
 
   if (!fontsLoaded && !fontError) return null;
@@ -51,7 +48,7 @@ export default function RootLayout() {
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
               <WorkoutProvider>
-                <RootLayoutNav />
+                <RootNav />
               </WorkoutProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>

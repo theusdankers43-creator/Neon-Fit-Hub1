@@ -1,94 +1,121 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+
+export type WorkoutSplit = "A" | "B" | "C";
 
 export interface Exercise {
   id: string;
+  split: WorkoutSplit;
   name: string;
-  weight: number;
+  muscleGroup: string;
+  currentLoad: number;
+  targetLoad: number;
   reps: number;
   sets: number;
+  restSeconds: number;
   videoUrl: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkoutSession {
+  id: string;
+  split: WorkoutSplit;
   date: string;
-  notes?: string;
+  duration: number;
+  exerciseIds: string[];
 }
 
 export interface ProgressPhoto {
   id: string;
   uri: string;
   date: string;
-  caption?: string;
+  caption: string;
+  weight?: number;
 }
 
-interface WorkoutContextType {
+interface WorkoutCtx {
   exercises: Exercise[];
-  progressPhotos: ProgressPhoto[];
-  addExercise: (ex: Omit<Exercise, "id" | "date">) => Promise<void>;
+  sessions: WorkoutSession[];
+  photos: ProgressPhoto[];
+  addExercise: (ex: Omit<Exercise, "id" | "createdAt" | "updatedAt">) => Promise<void>;
+  updateExercise: (id: string, patch: Partial<Exercise>) => Promise<void>;
   removeExercise: (id: string) => Promise<void>;
-  addProgressPhoto: (photo: Omit<ProgressPhoto, "id" | "date">) => Promise<void>;
-  removeProgressPhoto: (id: string) => Promise<void>;
+  addSession: (s: Omit<WorkoutSession, "id">) => Promise<void>;
+  addPhoto: (p: Omit<ProgressPhoto, "id" | "date">) => Promise<void>;
+  removePhoto: (id: string) => Promise<void>;
   isLoading: boolean;
+  getExercisesBySplit: (split: WorkoutSplit) => Exercise[];
   totalWorkouts: number;
   totalExercises: number;
-  lastWorkoutDate: string | null;
+  weekWorkouts: number;
+  avgProgress: number;
 }
 
-const WorkoutContext = createContext<WorkoutContextType | null>(null);
+const Ctx = createContext<WorkoutCtx | null>(null);
 
-const EXERCISES_KEY = "@workout_tracker_exercises";
-const PHOTOS_KEY = "@workout_tracker_photos";
+const KEYS = {
+  exercises: "@wt_exercises_v2",
+  sessions: "@wt_sessions_v2",
+  photos: "@wt_photos_v2",
+};
 
-function generateId(): string {
-  return Date.now().toString() + Math.random().toString(36).substr(2, 9);
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function getWeekStart() {
+  const d = new Date();
+  d.setDate(d.getDate() - d.getDay());
+  d.setHours(0, 0, 0, 0);
+  return d;
 }
 
 export function WorkoutProvider({ children }: { children: React.ReactNode }) {
   const [exercises, setExercises] = useState<Exercise[]>([]);
-  const [progressPhotos, setProgressPhotos] = useState<ProgressPhoto[]>([]);
+  const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  const [photos, setPhotos] = useState<ProgressPhoto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    loadData();
+    (async () => {
+      try {
+        const [ex, se, ph] = await Promise.all([
+          AsyncStorage.getItem(KEYS.exercises),
+          AsyncStorage.getItem(KEYS.sessions),
+          AsyncStorage.getItem(KEYS.photos),
+        ]);
+        if (ex) setExercises(JSON.parse(ex));
+        if (se) setSessions(JSON.parse(se));
+        if (ph) setPhotos(JSON.parse(ph));
+      } catch {}
+      setIsLoading(false);
+    })();
   }, []);
 
-  const loadData = async () => {
-    try {
-      const [exercisesJson, photosJson] = await Promise.all([
-        AsyncStorage.getItem(EXERCISES_KEY),
-        AsyncStorage.getItem(PHOTOS_KEY),
-      ]);
-      if (exercisesJson) setExercises(JSON.parse(exercisesJson));
-      if (photosJson) setProgressPhotos(JSON.parse(photosJson));
-    } catch (e) {
-      console.error("Error loading data:", e);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const saveExercises = async (data: Exercise[]) => {
-    await AsyncStorage.setItem(EXERCISES_KEY, JSON.stringify(data));
-  };
-
-  const savePhotos = async (data: ProgressPhoto[]) => {
-    await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify(data));
+  const save = async (key: string, data: unknown) => {
+    await AsyncStorage.setItem(key, JSON.stringify(data));
   };
 
   const addExercise = useCallback(
-    async (ex: Omit<Exercise, "id" | "date">) => {
-      const newEx: Exercise = {
-        ...ex,
-        id: generateId(),
-        date: new Date().toISOString(),
-      };
+    async (ex: Omit<Exercise, "id" | "createdAt" | "updatedAt">) => {
+      const now = new Date().toISOString();
+      const newEx: Exercise = { ...ex, id: uid(), createdAt: now, updatedAt: now };
       const updated = [newEx, ...exercises];
       setExercises(updated);
-      await saveExercises(updated);
+      await save(KEYS.exercises, updated);
+    },
+    [exercises]
+  );
+
+  const updateExercise = useCallback(
+    async (id: string, patch: Partial<Exercise>) => {
+      const updated = exercises.map((e) =>
+        e.id === id ? { ...e, ...patch, updatedAt: new Date().toISOString() } : e
+      );
+      setExercises(updated);
+      await save(KEYS.exercises, updated);
     },
     [exercises]
   );
@@ -97,67 +124,89 @@ export function WorkoutProvider({ children }: { children: React.ReactNode }) {
     async (id: string) => {
       const updated = exercises.filter((e) => e.id !== id);
       setExercises(updated);
-      await saveExercises(updated);
+      await save(KEYS.exercises, updated);
     },
     [exercises]
   );
 
-  const addProgressPhoto = useCallback(
-    async (photo: Omit<ProgressPhoto, "id" | "date">) => {
-      const newPhoto: ProgressPhoto = {
-        ...photo,
-        id: generateId(),
-        date: new Date().toISOString(),
-      };
-      const updated = [newPhoto, ...progressPhotos];
-      setProgressPhotos(updated);
-      await savePhotos(updated);
+  const addSession = useCallback(
+    async (s: Omit<WorkoutSession, "id">) => {
+      const newS: WorkoutSession = { ...s, id: uid() };
+      const updated = [newS, ...sessions];
+      setSessions(updated);
+      await save(KEYS.sessions, updated);
     },
-    [progressPhotos]
+    [sessions]
   );
 
-  const removeProgressPhoto = useCallback(
+  const addPhoto = useCallback(
+    async (p: Omit<ProgressPhoto, "id" | "date">) => {
+      const newP: ProgressPhoto = { ...p, id: uid(), date: new Date().toISOString() };
+      const updated = [newP, ...photos];
+      setPhotos(updated);
+      await save(KEYS.photos, updated);
+    },
+    [photos]
+  );
+
+  const removePhoto = useCallback(
     async (id: string) => {
-      const updated = progressPhotos.filter((p) => p.id !== id);
-      setProgressPhotos(updated);
-      await savePhotos(updated);
+      const updated = photos.filter((p) => p.id !== id);
+      setPhotos(updated);
+      await save(KEYS.photos, updated);
     },
-    [progressPhotos]
+    [photos]
   );
 
-  const uniqueDates = new Set(
-    exercises.map((e) => e.date.substring(0, 10))
+  const getExercisesBySplit = useCallback(
+    (split: WorkoutSplit) => exercises.filter((e) => e.split === split),
+    [exercises]
   );
 
-  const lastWorkoutDate =
-    exercises.length > 0
-      ? exercises.sort(
-          (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-        )[0].date
-      : null;
+  const weekStart = getWeekStart();
+  const weekWorkouts = sessions.filter(
+    (s) => new Date(s.date) >= weekStart
+  ).length;
+
+  const avgProgress =
+    exercises.length === 0
+      ? 0
+      : Math.round(
+          (exercises.reduce((sum, e) => {
+            const pct = e.targetLoad > 0 ? Math.min(e.currentLoad / e.targetLoad, 1) : 0;
+            return sum + pct;
+          }, 0) /
+            exercises.length) *
+            100
+        );
 
   return (
-    <WorkoutContext.Provider
+    <Ctx.Provider
       value={{
         exercises,
-        progressPhotos,
+        sessions,
+        photos,
         addExercise,
+        updateExercise,
         removeExercise,
-        addProgressPhoto,
-        removeProgressPhoto,
+        addSession,
+        addPhoto,
+        removePhoto,
         isLoading,
-        totalWorkouts: uniqueDates.size,
+        getExercisesBySplit,
+        totalWorkouts: sessions.length,
         totalExercises: exercises.length,
-        lastWorkoutDate,
+        weekWorkouts,
+        avgProgress,
       }}
     >
       {children}
-    </WorkoutContext.Provider>
+    </Ctx.Provider>
   );
 }
 
 export function useWorkout() {
-  const ctx = useContext(WorkoutContext);
-  if (!ctx) throw new Error("useWorkout must be used within WorkoutProvider");
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error("useWorkout must be inside WorkoutProvider");
   return ctx;
 }

@@ -1,27 +1,33 @@
-const neonBlue = "#00BFFF";
-const neonBlueDim = "#0090C0";
-const neonBlueGlow = "#00D4FF";
+export const C = {
+  bg: "#080810",
+  bgCard: "#0F0F1A",
+  bgGlass: "rgba(255,255,255,0.04)",
+  bgGlassBorder: "rgba(255,255,255,0.09)",
+  surface: "#13131F",
+  surfaceHigh: "#1C1C2E",
+  neon: "#00C8FF",
+  neonDim: "#0095BF",
+  neonGlow: "#00E5FF",
+  neonBg: "rgba(0,200,255,0.08)",
+  neonBorder: "rgba(0,200,255,0.25)",
+  green: "#00FF88",
+  greenBg: "rgba(0,255,136,0.08)",
+  greenBorder: "rgba(0,255,136,0.25)",
+  orange: "#FF8C00",
+  orangeBg: "rgba(255,140,0,0.08)",
+  red: "#FF3366",
+  purple: "#9B5DE5",
+  text: "#F2F2FF",
+  textSub: "#7878A8",
+  textMuted: "#45455A",
+  border: "#1E1E32",
+  borderLight: "#2A2A42",
+  tabActive: "#00C8FF",
+  tabInactive: "#45455A",
+  tabBar: "#0A0A14",
+  trainA: "#00C8FF",
+  trainB: "#9B5DE5",
+  trainC: "#00FF88",
+} as const;
 
-export const Colors = {
-  dark: {
-    background: "#0A0A0F",
-    surface: "#12121A",
-    surfaceElevated: "#1A1A26",
-    card: "#16161F",
-    border: "#252535",
-    borderLight: "#2E2E42",
-    text: "#F0F0FF",
-    textSecondary: "#8888AA",
-    textMuted: "#555570",
-    accent: neonBlue,
-    accentDim: neonBlueDim,
-    accentGlow: neonBlueGlow,
-    success: "#00FF88",
-    warning: "#FFAA00",
-    error: "#FF4466",
-    tabBar: "#0E0E18",
-    header: "#0A0A0F",
-  },
-};
-
-export default Colors;
+export default C;

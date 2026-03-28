@@ -1,15 +1,13 @@
 import { BlurView } from "expo-blur";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
+import { Feather } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 import { SymbolView } from "expo-symbols";
-import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { Platform, StyleSheet, View } from "react-native";
 
-import { Colors } from "@/constants/colors";
-
-const C = Colors.dark;
+import { C } from "@/constants/colors";
 
 function NativeTabLayout() {
   return (
@@ -18,9 +16,9 @@ function NativeTabLayout() {
         <Icon sf={{ default: "house", selected: "house.fill" }} />
         <Label>Dashboard</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="exercises">
+      <NativeTabs.Trigger name="treinos">
         <Icon sf={{ default: "bolt", selected: "bolt.fill" }} />
-        <Label>Exercícios</Label>
+        <Label>Treinos</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="evolution">
         <Icon sf={{ default: "camera", selected: "camera.fill" }} />
@@ -37,32 +35,31 @@ function ClassicTabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: C.accent,
-        tabBarInactiveTintColor: C.textMuted,
         headerShown: false,
+        tabBarActiveTintColor: C.neon,
+        tabBarInactiveTintColor: C.tabInactive,
         tabBarStyle: {
           position: "absolute",
           backgroundColor: isIOS ? "transparent" : C.tabBar,
           borderTopWidth: 1,
           borderTopColor: C.border,
           elevation: 0,
-          height: isWeb ? 84 : undefined,
+          height: isWeb ? 84 : 64,
         },
         tabBarBackground: () =>
           isIOS ? (
             <BlurView
-              intensity={80}
+              intensity={90}
               tint="dark"
               style={StyleSheet.absoluteFill}
             />
           ) : isWeb ? (
-            <View
-              style={[StyleSheet.absoluteFill, { backgroundColor: C.tabBar }]}
-            />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: C.tabBar }]} />
           ) : null,
         tabBarLabelStyle: {
           fontSize: 11,
-          fontWeight: "600",
+          fontWeight: "700",
+          letterSpacing: 0.2,
         },
       }}
     >
@@ -72,19 +69,19 @@ function ClassicTabLayout() {
           title: "Dashboard",
           tabBarIcon: ({ color, size }) =>
             isIOS ? (
-              <SymbolView name="house" tintColor={color} size={size} />
+              <SymbolView name="house.fill" tintColor={color} size={size} />
             ) : (
               <Feather name="home" size={22} color={color} />
             ),
         }}
       />
       <Tabs.Screen
-        name="exercises"
+        name="treinos"
         options={{
-          title: "Exercícios",
+          title: "Treinos",
           tabBarIcon: ({ color, size }) =>
             isIOS ? (
-              <SymbolView name="bolt" tintColor={color} size={size} />
+              <SymbolView name="bolt.fill" tintColor={color} size={size} />
             ) : (
               <Feather name="zap" size={22} color={color} />
             ),
@@ -96,7 +93,7 @@ function ClassicTabLayout() {
           title: "Evolução",
           tabBarIcon: ({ color, size }) =>
             isIOS ? (
-              <SymbolView name="camera" tintColor={color} size={size} />
+              <SymbolView name="camera.fill" tintColor={color} size={size} />
             ) : (
               <Feather name="camera" size={22} color={color} />
             ),
@@ -107,8 +104,6 @@ function ClassicTabLayout() {
 }
 
 export default function TabLayout() {
-  if (isLiquidGlassAvailable()) {
-    return <NativeTabLayout />;
-  }
+  if (isLiquidGlassAvailable()) return <NativeTabLayout />;
   return <ClassicTabLayout />;
 }
