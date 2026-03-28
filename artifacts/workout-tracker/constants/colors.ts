@@ -28,6 +28,8 @@ export const C = {
   trainA: "#00C8FF",
   trainB: "#9B5DE5",
   trainC: "#00FF88",
+  trainD: "#FF8C00",
+  trainE: "#FF3366",
 } as const;
 
 export default C;

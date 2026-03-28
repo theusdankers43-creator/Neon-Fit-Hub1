@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Platform,
   ScrollView,
@@ -17,16 +17,54 @@ import ExerciseCard from "@/components/ExerciseCard";
 import { C } from "@/constants/colors";
 import { WorkoutSplit, useWorkout } from "@/context/WorkoutContext";
 
-const SPLITS: {
+export const SPLITS: {
   key: WorkoutSplit;
   label: string;
   subtitle: string;
   color: string;
   icon: keyof typeof Feather.glyphMap;
+  days: string;
 }[] = [
-  { key: "A", label: "Treino A", subtitle: "Peito · Tríceps · Ombro", color: C.trainA, icon: "target" },
-  { key: "B", label: "Treino B", subtitle: "Costas · Bíceps · Trapézio", color: C.trainB, icon: "layers" },
-  { key: "C", label: "Treino C", subtitle: "Pernas · Glúteos · Panturrilha", color: C.trainC, icon: "chevrons-down" },
+  {
+    key: "A",
+    label: "Treino A",
+    subtitle: "Peito · Tríceps · Ombro Frontal",
+    color: C.trainA,
+    icon: "target",
+    days: "Seg",
+  },
+  {
+    key: "B",
+    label: "Treino B",
+    subtitle: "Costas · Bíceps · Trapézio",
+    color: C.trainB,
+    icon: "layers",
+    days: "Ter",
+  },
+  {
+    key: "C",
+    label: "Treino C",
+    subtitle: "Pernas · Glúteos · Panturrilha",
+    color: C.trainC,
+    icon: "chevrons-down",
+    days: "Qua",
+  },
+  {
+    key: "D",
+    label: "Treino D",
+    subtitle: "Ombro · Abdômen · Core",
+    color: C.trainD,
+    icon: "zap",
+    days: "Qui",
+  },
+  {
+    key: "E",
+    label: "Treino E",
+    subtitle: "Full Body · Cardio · Mobilidade",
+    color: C.trainE,
+    icon: "award",
+    days: "Sex",
+  },
 ];
 
 export default function TreinosScreen() {
@@ -35,9 +73,16 @@ export default function TreinosScreen() {
   const [activeSplit, setActiveSplit] = useState<WorkoutSplit>("A");
   const [showAdd, setShowAdd] = useState(false);
   const { getExercisesBySplit } = useWorkout();
+  const tabScrollRef = useRef<ScrollView>(null);
 
   const current = SPLITS.find((s) => s.key === activeSplit)!;
   const exercises = getExercisesBySplit(activeSplit);
+
+  const handleSplitChange = (key: WorkoutSplit, idx: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setActiveSplit(key);
+    tabScrollRef.current?.scrollTo({ x: idx * 88, animated: true });
+  };
 
   return (
     <View style={styles.container}>
@@ -72,56 +117,88 @@ export default function TreinosScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.splitTabs}>
-          {SPLITS.map((s) => (
-            <TouchableOpacity
-              key={s.key}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setActiveSplit(s.key);
-              }}
-              style={[
-                styles.splitTab,
-                activeSplit === s.key && {
-                  borderColor: `${s.color}60`,
-                  backgroundColor: `${s.color}12`,
-                },
-              ]}
-              activeOpacity={0.8}
-            >
-              <Feather
-                name={s.icon}
-                size={16}
-                color={activeSplit === s.key ? s.color : C.textMuted}
-              />
-              <Text
-                style={[
-                  styles.splitTabText,
-                  { color: activeSplit === s.key ? s.color : C.textMuted },
-                ]}
+        {/* Scrollable Split Selector */}
+        <ScrollView
+          ref={tabScrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.splitTabsContainer}
+          style={styles.splitTabsScroll}
+        >
+          {SPLITS.map((s, idx) => {
+            const isActive = activeSplit === s.key;
+            return (
+              <TouchableOpacity
+                key={s.key}
+                onPress={() => handleSplitChange(s.key, idx)}
+                activeOpacity={0.8}
+                style={styles.splitTabWrap}
               >
-                {s.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+                <LinearGradient
+                  colors={
+                    isActive
+                      ? [`${s.color}22`, `${s.color}0A`]
+                      : ["transparent", "transparent"]
+                  }
+                  style={[
+                    styles.splitTab,
+                    isActive
+                      ? { borderColor: `${s.color}55` }
+                      : { borderColor: C.border },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.splitTabBadge,
+                      { backgroundColor: isActive ? `${s.color}25` : C.surface },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.splitTabLetter,
+                        { color: isActive ? s.color : C.textMuted },
+                      ]}
+                    >
+                      {s.key}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.splitTabDay,
+                      { color: isActive ? s.color : C.textMuted },
+                    ]}
+                  >
+                    {s.days}
+                  </Text>
+                  {isActive && (
+                    <View style={[styles.activeDot, { backgroundColor: s.color }]} />
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
+        {/* Active Split Banner */}
         <View style={[styles.splitBanner, { borderColor: `${current.color}25` }]}>
           <LinearGradient
-            colors={[`${current.color}15`, `${current.color}05`]}
+            colors={[`${current.color}18`, `${current.color}06`]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.splitBannerInner}
           >
             <View style={[styles.splitBigBadge, { backgroundColor: `${current.color}20` }]}>
-              <Text style={[styles.splitBigLetter, { color: current.color }]}>
-                {current.key}
-              </Text>
+              <Feather name={current.icon} size={22} color={current.color} />
             </View>
-            <View>
-              <Text style={[styles.splitBannerTitle, { color: current.color }]}>
-                {current.label}
-              </Text>
+            <View style={styles.splitBannerText}>
+              <View style={styles.splitBannerTitleRow}>
+                <Text style={[styles.splitBannerTitle, { color: current.color }]}>
+                  {current.label}
+                </Text>
+                <View style={[styles.dayBadge, { backgroundColor: `${current.color}20`, borderColor: `${current.color}40` }]}>
+                  <Text style={[styles.dayBadgeText, { color: current.color }]}>{current.days}</Text>
+                </View>
+              </View>
               <Text style={styles.splitBannerSub}>{current.subtitle}</Text>
               <Text style={styles.splitBannerCount}>
                 {exercises.length} exercício{exercises.length !== 1 ? "s" : ""} registrado
@@ -131,16 +208,38 @@ export default function TreinosScreen() {
           </LinearGradient>
         </View>
 
+        {/* Exercises List */}
         {exercises.length === 0 ? (
           <View style={styles.emptyState}>
-            <View style={[styles.emptyIcon, { backgroundColor: `${current.color}12` }]}>
-              <Feather name="activity" size={38} color={current.color} />
+            <View
+              style={[
+                styles.emptyIconWrap,
+                { backgroundColor: `${current.color}10`, borderColor: `${current.color}25` },
+              ]}
+            >
+              <Feather name={current.icon} size={40} color={current.color} />
             </View>
             <Text style={styles.emptyTitle}>Nenhum exercício no Treino {activeSplit}</Text>
             <Text style={styles.emptyText}>
               Toque no{" "}
-              <Text style={{ color: current.color, fontWeight: "700" }}>+</Text> para adicionar
+              <Text style={{ color: current.color, fontWeight: "700" }}>+</Text> acima para
+              adicionar seu primeiro exercício
             </Text>
+            <TouchableOpacity
+              style={[styles.emptyAddBtn, { borderColor: `${current.color}40` }]}
+              onPress={() => setShowAdd(true)}
+              activeOpacity={0.85}
+            >
+              <LinearGradient
+                colors={[`${current.color}20`, `${current.color}08`]}
+                style={styles.emptyAddBtnInner}
+              >
+                <Feather name="plus-circle" size={18} color={current.color} />
+                <Text style={[styles.emptyAddBtnText, { color: current.color }]}>
+                  Adicionar Exercício
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
           </View>
         ) : (
           exercises.map((ex) => (
@@ -163,11 +262,12 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
   scroll: { flex: 1 },
   content: { paddingHorizontal: 20 },
+
   pageHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 18,
   },
   pageEye: {
     fontSize: 10,
@@ -184,27 +284,47 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  splitTabs: {
-    flexDirection: "row",
-    gap: 8,
-    marginBottom: 16,
+
+  splitTabsScroll: { marginHorizontal: -20, marginBottom: 16 },
+  splitTabsContainer: {
+    paddingHorizontal: 20,
+    gap: 10,
+    paddingRight: 28,
   },
+  splitTabWrap: {},
   splitTab: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 14,
+    width: 76,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: C.border,
-    backgroundColor: C.surface,
+    padding: 10,
+    alignItems: "center",
+    gap: 6,
+    position: "relative",
   },
-  splitTabText: {
-    fontSize: 13,
+  splitTabBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  splitTabLetter: {
+    fontSize: 20,
+    fontWeight: "900",
+  },
+  splitTabDay: {
+    fontSize: 11,
     fontWeight: "700",
+    letterSpacing: 0.3,
   },
+  activeDot: {
+    position: "absolute",
+    bottom: 6,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+  },
+
   splitBanner: {
     borderRadius: 18,
     borderWidth: 1,
@@ -218,29 +338,70 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   splitBigBadge: {
-    width: 54,
-    height: 54,
+    width: 52,
+    height: 52,
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
+    flexShrink: 0,
   },
-  splitBigLetter: { fontSize: 28, fontWeight: "900" },
-  splitBannerTitle: { fontSize: 18, fontWeight: "800" },
-  splitBannerSub: { fontSize: 13, color: C.textSub, marginTop: 2 },
-  splitBannerCount: { fontSize: 12, color: C.textMuted, marginTop: 4 },
+  splitBannerText: { flex: 1 },
+  splitBannerTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 3,
+  },
+  splitBannerTitle: { fontSize: 17, fontWeight: "800" },
+  dayBadge: {
+    borderRadius: 6,
+    borderWidth: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  dayBadgeText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
+  splitBannerSub: { fontSize: 12, color: C.textSub },
+  splitBannerCount: { fontSize: 11, color: C.textMuted, marginTop: 3 },
+
   emptyState: {
     alignItems: "center",
-    paddingVertical: 60,
+    paddingVertical: 50,
     gap: 14,
   },
-  emptyIcon: {
-    width: 90,
-    height: 90,
+  emptyIconWrap: {
+    width: 96,
+    height: 96,
     borderRadius: 28,
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1,
     marginBottom: 4,
   },
-  emptyTitle: { fontSize: 18, fontWeight: "700", color: C.text, textAlign: "center" },
-  emptyText: { fontSize: 14, color: C.textSub, textAlign: "center" },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: C.text,
+    textAlign: "center",
+  },
+  emptyText: {
+    fontSize: 14,
+    color: C.textSub,
+    textAlign: "center",
+    paddingHorizontal: 24,
+    lineHeight: 21,
+  },
+  emptyAddBtn: {
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: "hidden",
+    marginTop: 4,
+  },
+  emptyAddBtnInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 24,
+    paddingVertical: 13,
+  },
+  emptyAddBtnText: { fontSize: 14, fontWeight: "700" },
 });

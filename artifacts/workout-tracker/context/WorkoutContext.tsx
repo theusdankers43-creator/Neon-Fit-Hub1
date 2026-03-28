@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-export type WorkoutSplit = "A" | "B" | "C";
+export type WorkoutSplit = "A" | "B" | "C" | "D" | "E";
 
 export interface Exercise {
   id: string;

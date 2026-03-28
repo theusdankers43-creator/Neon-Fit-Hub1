@@ -98,6 +98,8 @@ export default function DashboardScreen() {
   const countA = getExercisesBySplit("A").length;
   const countB = getExercisesBySplit("B").length;
   const countC = getExercisesBySplit("C").length;
+  const countD = getExercisesBySplit("D").length;
+  const countE = getExercisesBySplit("E").length;
 
   if (isLoading) {
     return (
@@ -163,28 +165,15 @@ export default function DashboardScreen() {
       </View>
 
       <Text style={styles.sectionTitle}>Divisão de Treino</Text>
-      <View style={styles.splitsGrid}>
-        <SplitCard
-          split="A"
-          label="Peito & Tríceps"
-          color={C.trainA}
-          count={countA}
-          icon="target"
-        />
-        <SplitCard
-          split="B"
-          label="Costas & Bíceps"
-          color={C.trainB}
-          count={countB}
-          icon="layers"
-        />
-        <SplitCard
-          split="C"
-          label="Pernas & Glúteos"
-          color={C.trainC}
-          count={countC}
-          icon="chevrons-down"
-        />
+      <View style={styles.splitsRow}>
+        <SplitCard split="A" label="Peito & Tríceps" color={C.trainA} count={countA} icon="target" />
+        <SplitCard split="B" label="Costas & Bíceps" color={C.trainB} count={countB} icon="layers" />
+        <SplitCard split="C" label="Pernas & Glúteos" color={C.trainC} count={countC} icon="chevrons-down" />
+      </View>
+      <View style={[styles.splitsRow, { marginTop: 10, marginBottom: 24 }]}>
+        <SplitCard split="D" label="Ombro & Core" color={C.trainD} count={countD} icon="zap" />
+        <SplitCard split="E" label="Full Body & Cardio" color={C.trainE} count={countE} icon="award" />
+        <View style={styles.splitCardPlaceholder} />
       </View>
 
       <Text style={[styles.sectionTitle, { marginTop: 8 }]}>Acesso Rápido</Text>
@@ -314,10 +303,13 @@ const styles = StyleSheet.create({
     color: C.text,
     marginBottom: 14,
   },
-  splitsGrid: {
+  splitsRow: {
     flexDirection: "row",
     gap: 10,
-    marginBottom: 24,
+    marginBottom: 0,
+  },
+  splitCardPlaceholder: {
+    flex: 1,
   },
   splitCard: {
     flex: 1,
